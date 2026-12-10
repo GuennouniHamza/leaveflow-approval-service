@@ -5,5 +5,5 @@ public enum EtatSaga {
     EN_ATTENTE_RH,
     APPROUVEE,
     REFUSEE,
-    ECHOUEE
+    EXPIREE
 }

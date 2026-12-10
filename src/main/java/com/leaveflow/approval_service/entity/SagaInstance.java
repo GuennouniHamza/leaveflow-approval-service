@@ -5,6 +5,8 @@ import java.time.LocalDateTime;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
+import com.leaveflow.approval_service.exception.InvalidSagaTransitionException;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -14,6 +16,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
+import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -40,6 +43,8 @@ public class SagaInstance {
     @Column(name = "manager_id")
     private Long managerId;
     
+    // Pas de setter : l'état ne change que par escalader(), approuver() ou refuser().
+    @Setter(AccessLevel.NONE)
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private EtatSaga etat;
@@ -62,4 +67,34 @@ public class SagaInstance {
 
     @UpdateTimestamp
     private LocalDateTime updatedAt;
+
+    /** Accord du manager au-delà du seuil : la saga passe au niveau RH. */
+    public void escalader(String commentaire) {
+        if (etat != EtatSaga.EN_ATTENTE_MANAGER) {
+            throw new InvalidSagaTransitionException(id, etat);
+        }
+        this.commentaireManager = commentaire;
+        this.etat = EtatSaga.EN_ATTENTE_RH;
+    }
+
+    /** Accord final, depuis l'un des deux niveaux d'attente. */
+    public void approuver(String commentaire) {
+        enregistrerCommentaire(commentaire);
+        this.etat = EtatSaga.APPROUVEE;
+    }
+
+    /** Refus final, depuis l'un des deux niveaux d'attente. */
+    public void refuser(String commentaire) {
+        enregistrerCommentaire(commentaire);
+        this.etat = EtatSaga.REFUSEE;
+    }
+
+    /** Range le commentaire selon le niveau courant ; rejette tout état qui n'est pas en attente. */
+    private void enregistrerCommentaire(String commentaire) {
+        switch (etat) {
+            case EN_ATTENTE_MANAGER -> this.commentaireManager = commentaire;
+            case EN_ATTENTE_RH -> this.commentaireRh = commentaire;
+            default -> throw new InvalidSagaTransitionException(id, etat);
+        }
+    }
 }
