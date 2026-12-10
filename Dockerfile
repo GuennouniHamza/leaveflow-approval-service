@@ -8,6 +8,7 @@ RUN mvn clean package -DskipTests
 
 # Étape 2 : image finale, légère
 FROM eclipse-temurin:17-jre-alpine
+RUN apk upgrade --no-cache
 WORKDIR /app
 RUN addgroup -S app && adduser -S app -G app
 COPY --from=build /app/target/*.jar app.jar
